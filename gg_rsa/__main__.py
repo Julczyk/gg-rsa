@@ -96,6 +96,18 @@ def _write_new(path: Path, data: bytes, *, private: bool = False) -> None:
 def _keygen(args: argparse.Namespace) -> None:
     if args.bits < 64:
         raise ValueError("--bits musi wynosić co najmniej 64")
+    get_digit_limit = getattr(sys, "get_int_max_str_digits", None)
+    digit_limit = get_digit_limit() if get_digit_limit is not None else 0
+    if digit_limit:
+        # L < p²q, so exponents need at most bits + bits // 2 bits.
+        # 30103 / 100000 is an upper bound on log10(2).
+        exponent_bits = digit_limit * 100000 // 30103
+        max_bits = (2 * exponent_bits + 1) // 3
+        if args.bits > max_bits:
+            raise ValueError(
+                f"--bits może wynosić najwyżej {max_bits} przy limicie Pythona "
+                f"wynoszącym {digit_limit} cyfr dziesiętnych dla liczb w JSON"
+            )
     public, private = generate_keys(bits=args.bits)
     public_json = _json_bytes({"n": public.n, "u": public.u, "v": public.v})
     private_json = _json_bytes({"n": private.n, "s": private.s, "t": private.t})
