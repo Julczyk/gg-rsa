@@ -1,7 +1,7 @@
 import math
 import unittest
 
-from gg_rsa.core import generate_keys
+from gg_rsa.core import decrypt, derive_keys, generate_keys
 from gg_rsa.messages import decrypt_bytes, encrypt_bytes, sign, verify
 
 
@@ -24,6 +24,30 @@ class MessageTests(unittest.TestCase):
                 if data:
                     self.assertGreater(len(blocks), 1 if len(data) > 1 else 0)
                 self.assertEqual(decrypt_bytes(blocks, self.private), data)
+
+    def test_encoding_falls_back_to_imaginary_two(self):
+        public, private = derive_keys(2**61 - 1, 5, 9, 8)
+        # The 12-byte header and two zero bytes fill two 7-byte blocks.
+        data = bytes(2) + (2).to_bytes(7, "big") + bytes(7)
+        blocks = encrypt_bytes(data, public)
+        # For real part 2, the first candidate has norm 5, a factor of n.
+        self.assertEqual(decrypt(blocks[2], private), (2, 2))
+        self.assertEqual(decrypt(blocks[3], private), (0, 1))
+        self.assertEqual(decrypt_bytes(blocks, private), data)
+
+    def test_rejects_truncated_ciphertext(self):
+        blocks = encrypt_bytes(bytes(range(64)), self.public)
+        with self.assertRaises(ValueError):
+            decrypt_bytes(blocks[:-1], self.private)
+
+    def test_rejects_substituted_payload_block(self):
+        blocks = encrypt_bytes(b"A" * 64, self.public)
+        other = encrypt_bytes(b"B" * 64, self.public)
+        # Block 1 contains only payload. Keep the original header and digest.
+        self.assertNotEqual(blocks[1], other[1])
+        blocks[1] = other[1]
+        with self.assertRaises(ValueError):
+            decrypt_bytes(blocks, self.private)
 
     def test_rejects_malformed_blocks(self):
         for blocks in ([(0, 0)], [(3, 0)], [(1,)], ["not a block"]):
