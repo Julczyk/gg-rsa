@@ -1,0 +1,294 @@
+\documentclass[polish,aspectratio=169]{beamer}
+\usetheme[margins=2em]{AGH}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[polish]{babel}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage{tikz}
+
+\setbeamertemplate{navigation symbols}{}
+
+\newcommand{\Z}{\mathbb Z}
+\newcommand{\F}{\mathbb F}
+\newcommand{\conj}[1]{\overline{#1}}
+\DeclareMathOperator{\lcm}{lcm}
+
+\title{Galois–Gaussian RSA}
+\subtitle{Sprzężenie zespolone w konstrukcji typu RSA}
+\author[Zespół GG-RSA]{Juliusz Kociński \and Jakub Izdebski \and Szymon Kowalski}
+\institute[Kryptografia]{Informatyka i Systemy Inteligentne\enspace\textbar\enspace Kryptografia}
+\date{}
+
+\begin{document}
+
+\begin{frame}
+  \titlepage
+\end{frame}
+
+\begin{frame}{Od jednego wykładnika do dwóch}
+  \begin{columns}[T,onlytextwidth]
+    \column{.36\textwidth}
+    \begin{block}{Klasyczne RSA}
+      \[
+        E(m)=m^e,\qquad D(c)=c^d.
+      \]
+    \end{block}
+    \column{.59\textwidth}
+    \begin{block}{GG-RSA}
+      \[
+        E(m)=m^u\conj m^{\,v},\qquad D(c)=c^s\conj c^{\,t}.
+      \]
+    \end{block}
+  \end{columns}
+  \vfill
+  \[
+    z=a+bi\in\Z[i],\qquad i^2=-1,\qquad
+    \conj z=a-bi,\qquad N(z)=z\conj z=a^2+b^2.
+  \]
+  W pierścieniu \(R=\Z[i]/(n)\) redukujemy oba współczynniki modulo \(n\).
+  \[
+    (a+bi)(c+di)=(ac-bd)+(ad+bc)i.
+  \]
+\end{frame}
+
+\begin{frame}{Moduł z dwóch różnych liczb pierwszych}
+  \begin{columns}[T,onlytextwidth]
+    \column{.48\textwidth}
+    \begin{block}{\(p\equiv3\pmod4\)}
+      \(X^2+1\) jest nierozkładalny nad \(\F_p\).
+      \[
+        \Z[i]/(p)\cong\F_{p^2}
+      \]
+    \end{block}
+    \column{.48\textwidth}
+    \begin{block}{\(q\equiv1\pmod4\)}
+      \(q=(a+bi)(a-bi)\) rozkłada się w \(\Z[i]\).
+      \[
+        \Z[i]/(q)\cong\F_q\times\F_q
+      \]
+    \end{block}
+  \end{columns}
+  \vfill
+  \begin{block}{Chińskie twierdzenie o resztach (CRT)}
+    \[
+      n=pq,\qquad
+      R\cong\F_{p^2}\times\F_q\times\F_q,\qquad |R|=n^2.
+    \]
+  \end{block}
+\end{frame}
+
+\begin{frame}{Wiadomości należą do grupy jednostek}
+  \[
+    m\in G=R^\times\ \Longleftrightarrow\ \gcd(N(m),n)=1,
+    \qquad m^{-1}=\conj m\,N(m)^{-1}\pmod n.
+  \]
+  \[
+    G\cong C_{p^2-1}\times C_{q-1}\times C_{q-1},\qquad
+    |G|=(p^2-1)(q-1)^2.
+  \]
+  \begin{block}{Wykładnik grupy}
+    \[
+      L=\lcm(p^2-1,q-1),\qquad m^L=1\quad\text{dla każdego }m\in G.
+    \]
+  \end{block}
+  \textbf{Kodowanie bloku.} Kolejne bajty ramki dają \(0\le a<n\).
+  Wybieramy pierwsze \(b\) z listy \((1,2)\), dla którego \(a+bi\in G\).
+\end{frame}
+
+\begin{frame}{Generowanie kluczy}
+  \begin{enumerate}
+    \item Z wybranych \(p,q\) obliczamy \(n=pq\) oraz \(L=\lcm(p^2-1,q-1)\).
+    \item Dobieramy \(u,v>0\) tak, by \(\gcd(\Delta,L)=1\), gdzie \(\Delta=u^2-v^2\).
+    \item Liczymy \(k=\Delta^{-1}\pmod L\), a następnie
+      \[
+        s\equiv ku\pmod L,\qquad t\equiv-kv\pmod L.
+      \]
+  \end{enumerate}
+  \vfill
+  \begin{columns}[T,onlytextwidth]
+    \column{.48\textwidth}
+    \begin{block}{Publiczne}
+      \centering \((n,u,v)\)
+    \end{block}
+    \column{.48\textwidth}
+    \begin{block}{Prywatne}
+      \centering \((n,s,t)\) oraz tajne parametry \(p,q,L\)
+    \end{block}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Dlaczego deszyfrowanie działa?}
+  \[
+    D(E(m))=(m^u\conj m^{\,v})^s(\conj m^{\,u}m^v)^t
+           =m^{us+vt}\conj m^{\,vs+ut}.
+  \]
+  Ponieważ \(m^L=\conj m^{\,L}=1\), wystarczy rozwiązać układ modulo \(L\).
+  \[
+    \underbrace{\begin{pmatrix}u&v\\v&u\end{pmatrix}}_{A}
+    \begin{pmatrix}s\\t\end{pmatrix}
+    \equiv\begin{pmatrix}1\\0\end{pmatrix},\qquad
+    A^{-1}\equiv k\begin{pmatrix}u&-v\\-v&u\end{pmatrix}.
+  \]
+  \begin{block}{Odwrotność operacji}
+    \(\det A=\Delta\). Pierwsza kolumna \(A^{-1}\) daje \(s,t\).
+    Stąd \(D(E(m))=m\). Symetria złożenia daje też \(E(D(m))=m\).
+  \end{block}
+\end{frame}
+
+\begin{frame}{Przykład z modułem \(15\)}
+  \[
+    \begin{gathered}
+      p=3,\quad q=5=(2+i)(2-i),\quad n=15,\\
+      L=\lcm(8,4)=8,\qquad |R|=225,\qquad |G|=128.
+    \end{gathered}
+  \]
+  \[
+    (u,v)=(2,1)\ \Longrightarrow\ \Delta=3,\quad k\equiv3\pmod 8
+    \ \Longrightarrow\ (s,t)=(6,5).
+  \]
+  \begin{align*}
+    m &= 2+2i, \qquad \gcd(N(m),15)=\gcd(8,15)=1,\\
+    E(m)&\equiv 8i(2-2i)=16+16i\equiv 1+i \pmod{15},\\
+    D(1+i)&\equiv (-8i)(-4+4i)=32+32i\equiv 2+2i \pmod{15}.
+  \end{align*}
+  \[
+    us+vt=17\equiv1\pmod8,\qquad vs+ut=16\equiv0\pmod8.
+  \]
+\end{frame}
+
+\begin{frame}{Co robią suma i różnica wykładników?}
+  \begin{columns}[c,onlytextwidth]
+    \column{.40\textwidth}
+    \centering
+    \begin{tikzpicture}[x=1.6cm,y=1.6cm]
+      \draw[->,gray] (-.25,0) -- (2.03,0) node[below] {\(\Re\)};
+      \draw[->,gray] (0,-1.03) -- (0,1.18) node[left] {\(\Im\)};
+      \coordinate (m) at (31:1.55);
+      \coordinate (mc) at (-31:1.55);
+      \draw[densely dashed,gray] (m) -- (mc);
+      \draw[very thick,structure.fg] (0,0) -- (m) node[midway,above left] {\(r\)};
+      \draw[very thick,structure.fg] (0,0) -- (mc);
+      \draw[->] (.50,0) arc[start angle=0,end angle=31,radius=.8cm];
+      \draw[->] (.50,0) arc[start angle=0,end angle=-31,radius=.8cm];
+      \node[right] at (.51,.15) {\(\theta\)};
+      \node[right] at (.51,-.15) {\(-\theta\)};
+      \fill[structure.fg] (m) circle[radius=1.5pt] node[above right] {\(m\)};
+      \fill[structure.fg] (mc) circle[radius=1.5pt] node[below right] {\(\conj m\)};
+    \end{tikzpicture}
+    \column{.55\textwidth}
+    Przed redukcją, dla \(m=re^{i\theta}\),
+    \[
+      E(m)=r^{u+v}e^{i(u-v)\theta}.
+    \]
+    \begin{block}{Odpowiedniki modulo \(n\)}
+      \[
+        \begin{aligned}
+          N(E(m)) &= N(m)^{u+v},\\
+          P(E(m)) &= P(m)^{u-v},
+        \end{aligned}
+        \qquad P(m)=m/\conj m.
+      \]
+    \end{block}
+  \end{columns}
+  \vfill
+  W \(G\) mamy \(N(P(m))=1\). Para \((N,P)\) przyjmuje te same
+  wartości dla \(m\) i \(-m\).
+\end{frame}
+
+\begin{frame}{Jak sprzężenie działa w rozkładzie CRT?}
+  \begin{itemize}
+    \item W \(\F_{p^2}\) jest to Frobenius \(x\mapsto x^p\), bo \(i^p=-i\).
+    \item W \(\F_q\times\F_q\) zamienia składowe odpowiadające dwóm pierwiastkom \(X^2+1\).
+  \end{itemize}
+  \[
+    \conj{(x,y,z)}=(x^p,z,y).
+  \]
+  \begin{block}{Szyfrowanie w trzech składowych}
+    \[
+      E(x,y,z)=\bigl(x^{u+pv},\ y^uz^v,\ z^uy^v\bigr).
+    \]
+  \end{block}
+  Do obliczenia \(E\) wystarczą działania na parach współczynników modulo \(n\).
+\end{frame}
+
+\begin{frame}{Wykładnik jako element pierścienia grupowego}
+  \[
+    C_2=\{1,\sigma\}=\operatorname{Gal}(\mathbb Q(i)/\mathbb Q),
+    \qquad \sigma(m)=\conj m,\qquad \sigma^2=1.
+  \]
+  \[
+    \mathcal A=(\Z/L\Z)[C_2],\quad
+    \alpha=u+v\sigma,\quad \beta=s+t\sigma,\quad
+    m^\alpha=m^u\sigma(m)^v.
+  \]
+  \[
+    \alpha\beta=(us+vt)+(ut+vs)\sigma=1.
+  \]
+  \begin{block}{Szyfrowanie i deszyfrowanie}
+    \[
+      c=m^\alpha,\qquad m=c^{\alpha^{-1}}.
+    \]
+  \end{block}
+\end{frame}
+
+\begin{frame}{Podpis wiadomości}
+  \[
+    M\xrightarrow{\text{SHA-256}} d
+      \xrightarrow[\text{domena, moduł, licznik}]{\text{SHAKE256}}
+      h\in G.
+  \]
+  Licznik pozwala ponawiać wybór kandydata aż do uzyskania jednostki.
+  \begin{columns}[T,onlytextwidth]
+    \column{.48\textwidth}
+    \begin{block}{Podpis kluczem prywatnym}
+      \[
+        \tau=D(h)=h^s\conj h^{\,t}.
+      \]
+    \end{block}
+    \column{.48\textwidth}
+    \begin{block}{Weryfikacja kluczem publicznym}
+      \[
+        E(\tau)=\tau^u\conj\tau^{\,v}\stackrel{?}{=}h.
+      \]
+    \end{block}
+  \end{columns}
+  \vfill
+  Rozszerzenie CLI o \texttt{sign} i \texttt{verify} wykorzystuje te same
+  operacje \(D\) i \(E\) oraz wspólne mapowanie skrótu do \(G\).
+\end{frame}
+
+\begin{frame}{Porównanie z klasycznym RSA}
+  \centering
+  \renewcommand{\arraystretch}{1.35}
+  \begin{tabular}{@{}lll@{}}
+    \textbf{Własność} & \textbf{RSA} & \textbf{GG-RSA}\\
+    \hline
+    Pierścień i rozmiar & \(\Z/n\Z,\ n\) & \(\Z[i]/(n),\ n^2\)\\
+    Wykładnik grupy jednostek & \(\lcm(p-1,q-1)\) & \(\lcm(p^2-1,q-1)\)\\
+    Odwracanie przy tworzeniu klucza & skalar & macierz \(2\times 2\)\\
+    Przestrzeń wiadomości & \(\Z/n\Z\) & \(R^\times\)\\
+  \end{tabular}
+  \vfill
+  \begin{block}{Różnica w strukturze addytywnej}
+    \(R\) ma grupę addytywną \(C_n\times C_n\), a \(\Z/k\Z\) ma cykliczną.
+    Dla \(n>1\) wyklucza to izomorfizm tych pierścieni.
+  \end{block}
+\end{frame}
+
+\begin{frame}{Zakres wyniku i ograniczenia}
+  \begin{itemize}
+    \item Dowód poprawności obejmuje \(G=R^\times\).
+    \item Odwracalność \(\Delta\) modulo \(L\) jest warunkiem wystarczającym.
+    \item Surowe szyfrowanie jest deterministyczne. Znajomość \(p,q\) pozwala odtworzyć klucz prywatny.
+    \item Otwarte pozostają kwestie bezpieczeństwa, redukcji do RSA i nowości konstrukcji.
+  \end{itemize}
+  \vfill
+  \begin{block}{Uogólnienie}
+    Pierścień grupowy opisuje wykładniki złożone z automorfizmów.
+    Podobną konstrukcję można rozważyć dla innych działań na skończonych grupach abelowych.
+  \end{block}
+\end{frame}
+
+\end{document}
