@@ -1,5 +1,9 @@
 # GG-RSA
 
+Polecenia `encrypt` i `decrypt` przyjmują `--mode raw` (domyślny, zgodny ze starszymi plikami) lub `--mode oaep`. W obu poleceniach wybierz ten sam tryb. Oba używają tych samych kluczy GG-RSA w JSON.
+
+Tryb GG-RSA-OAEP wymaga modułu od 529 bitów. Przed zamianą bloku ramki na współrzędną rzeczywistą stosuje OAEP z SHA-256, MGF1-SHA256 i losowym 32-bajtowym ziarnem. Etykieta zawiera prefiks `GG-RSA/OAEP/v1`, bajt zerowy i numer bloku od zera (8 bajtów big-endian). Blok mieści o 65 bajtów mniej niż w trybie raw. To wariant dydaktyczny bez gwarancji bezpieczeństwa standardowego RSA-OAEP.
+
 GG-RSA to projekt dydaktyczny pokazujący, jak użyć sprzężenia liczb Gaussa w konstrukcji typu RSA. Z katalogu repozytorium uruchom `python3 -m gg_rsa --help`. Wymagany jest Python 3.10 lub nowszy. Wystarczy biblioteka standardowa.
 
 ## Demo

@@ -32,6 +32,9 @@ def _parser() -> argparse.ArgumentParser:
     ):
         command = commands.add_parser(name, help=help_text)
         command.add_argument(f"--{key}", type=Path, required=True, help="plik klucza JSON")
+        if name in ("encrypt", "decrypt"):
+            command.add_argument("--mode", choices=("raw", "oaep"), default="raw",
+                                 help="tryb GG-RSA (domyślnie raw)")
         if name == "decrypt":
             command.add_argument("--in", dest="input_path", type=Path, required=True,
                                  help="plik szyfrogramu JSON")
@@ -144,7 +147,7 @@ def _run(args: argparse.Namespace) -> int:
             raise ValueError(f"{args.input_path}: oczekiwano listy bloków szyfrogramu")
         blocks = [_pair(block, f"{args.input_path}, blok {index}")
                   for index, block in enumerate(value, start=1)]
-        data = decrypt_bytes(blocks, private)
+        data = decrypt_bytes(blocks, private, mode=args.mode)
         if args.out is None:
             sys.stdout.buffer.write(data)
             sys.stdout.buffer.flush()
@@ -154,7 +157,7 @@ def _run(args: argparse.Namespace) -> int:
         data = args.input_path.read_bytes() if args.input_path is not None else args.text.encode("utf-8")
         if args.command == "encrypt":
             public = _read_key(args.public, PublicKey)
-            _write_new(args.out, _json_bytes(encrypt_bytes(data, public)))
+            _write_new(args.out, _json_bytes(encrypt_bytes(data, public, mode=args.mode)))
         elif args.command == "sign":
             private = _read_key(args.private, PrivateKey)
             _write_new(args.out, _json_bytes(sign(data, private)))

@@ -6,6 +6,23 @@ from gg_rsa.messages import decrypt_bytes, encrypt_bytes, sign, verify
 
 
 class MessageTests(unittest.TestCase):
+    def test_modes(self):
+        public, private = generate_keys(1024)
+        for data in (b"", bytes(range(256))):
+            raw = encrypt_bytes(data, public)
+            self.assertEqual(raw, encrypt_bytes(data, public, mode="raw"))
+            blocks = encrypt_bytes(data, public, mode="oaep")
+            self.assertNotEqual(blocks, encrypt_bytes(data, public, mode="oaep"))
+            self.assertEqual(data, decrypt_bytes(blocks, private, mode="oaep"))
+            with self.assertRaises(ValueError):
+                decrypt_bytes(raw, private, mode="oaep")
+            with self.assertRaises(ValueError):
+                decrypt_bytes(blocks, private)
+        with self.assertRaises(ValueError):
+            decrypt_bytes(reversed(blocks), private, mode="oaep")
+        with self.assertRaises(ValueError):
+            encrypt_bytes(b"", self.public, mode="oaep")
+
     @classmethod
     def setUpClass(cls):
         cls.public, cls.private = generate_keys(bits=128)

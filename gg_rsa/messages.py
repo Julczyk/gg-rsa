@@ -20,6 +20,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from hashlib import sha256, shake_256
 from math import gcd
+from secrets import token_bytes
 
 from .core import PrivateKey, PublicKey, decrypt, encrypt
 
@@ -76,40 +77,82 @@ def _chunk_unit(real: int, n: int) -> tuple[int, int]:
     raise ValueError("Modulus is incompatible with byte encoding")
 
 
-def encrypt_bytes(data: bytes, public_key: PublicKey) -> list[tuple[int, int]]:
+def _payload_width(n: int, mode: str) -> int:
+    width = _chunk_width(n)
+    if mode == "raw":
+        return width
+    if mode != "oaep":
+        raise ValueError("Expected raw or oaep")
+    # OAEP's leading zero is implicit in the integer representation.
+    if width <= 2 * _DIGEST_BYTES + 1:
+        raise ValueError("GG-RSA-OAEP requires at least 529 bits")
+    return width - 2 * _DIGEST_BYTES - 1
+
+
+def _mask(data: bytes, seed: bytes) -> bytes:
+    """XOR with MGF1-SHA256."""
+    mask = b"".join(sha256(seed + i.to_bytes(4, "big")).digest()
+                    for i in range((len(data) + _DIGEST_BYTES - 1) // _DIGEST_BYTES))
+    return bytes(a ^ b for a, b in zip(data, mask))
+
+
+def _label_hash(index: int) -> bytes:
+    return sha256(b"GG-RSA/OAEP/v1\0" + index.to_bytes(8, "big")).digest()
+
+
+def _oaep_encode(chunk: bytes, index: int) -> bytes:
+    # Framing always supplies a full chunk, so OAEP's zero padding is empty.
+    seed = token_bytes(_DIGEST_BYTES)
+    masked_db = _mask(_label_hash(index) + b"\x01" + chunk, seed)
+    return _mask(seed, masked_db) + masked_db
+
+
+def _oaep_decode(encoded: bytes, index: int) -> bytes:
+    masked_seed, masked_db = encoded[:_DIGEST_BYTES], encoded[_DIGEST_BYTES:]
+    db = _mask(masked_db, _mask(masked_seed, masked_db))
+    if not db.startswith(_label_hash(index) + b"\x01"):
+        raise ValueError("Invalid OAEP block")
+    return db[_DIGEST_BYTES + 1:]
+
+
+def encrypt_bytes(data: bytes, public_key: PublicKey, *, mode: str = "raw") -> list[tuple[int, int]]:
     """Encode a byte message and encrypt its blocks in order."""
     _require_bytes(data)
     n = _modulus(public_key)
-    width = _chunk_width(n)
+    width = _payload_width(n, mode)
     frame = _MAGIC + len(data).to_bytes(_LENGTH_BYTES, "big") + data + sha256(data).digest()
 
     blocks = []
     for offset in range(0, len(frame), width):
         chunk = frame[offset : offset + width].ljust(width, b"\0")
+        if mode == "oaep":
+            chunk = _oaep_encode(chunk, len(blocks))
         real = int.from_bytes(chunk, "big")
         blocks.append(encrypt(_chunk_unit(real, n), public_key))
     return blocks
 
 
-def decrypt_bytes(blocks: Iterable[tuple[int, int]], private_key: PrivateKey) -> bytes:
+def decrypt_bytes(blocks: Iterable[tuple[int, int]], private_key: PrivateKey, *, mode: str = "raw") -> bytes:
     """Decrypt an iterable of blocks and validate the reconstructed frame."""
     n = _modulus(private_key)
-    width = _chunk_width(n)
-    real_limit = 1 << (8 * width)
+    width = _payload_width(n, mode)
+    encoded_width = _chunk_width(n)
+    real_limit = 1 << (8 * encoded_width)
     try:
         block_iterator = iter(blocks)
     except TypeError as exc:
         raise ValueError("Expected an iterable of ciphertext blocks") from exc
 
     frame = bytearray()
-    for block in block_iterator:
+    for index, block in enumerate(block_iterator):
         a, b = _coordinates(block)
         if not _is_canonical_unit(a, b, n):
             raise ValueError("Ciphertext block must be a reduced unit modulo n")
         real, imaginary = decrypt(block, private_key)
         if not 0 <= real < real_limit or (real, imaginary) != _chunk_unit(real, n):
             raise ValueError("Invalid encoded block")
-        frame.extend(real.to_bytes(width, "big"))
+        chunk = real.to_bytes(encoded_width, "big")
+        frame.extend(_oaep_decode(chunk, index) if mode == "oaep" else chunk)
 
     if len(frame) < _HEADER_BYTES + _DIGEST_BYTES or not frame.startswith(_MAGIC):
         raise ValueError("Invalid message frame header")
